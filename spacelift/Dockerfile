@@ -27,9 +27,24 @@ RUN set -ex \
   && mv /tmp/kubectl /usr/local/bin/kubectl
 RUN kubectl version --client
 
-# AWS CLI
 ARG TARGETOS
 ARG TARGETARCH
+
+# kubelogin, for Entra ID tokens to AKS clusters
+# Checksums are pinned here rather than fetched from the same release they verify.
+ARG KUBELOGIN_VERSION="v0.2.22"
+ARG KUBELOGIN_SHA256_AMD64="716cbcb1880bca8f0e976b8917d06fcfe04de2c1e737eaaabbb26e2782330119"
+ARG KUBELOGIN_SHA256_ARM64="306a31d80af443d06fb71e04d2feaf65a6c9cf2e7e806e87b895b77fe2093ea6"
+RUN if [ "$TARGETARCH" = "arm64" ]; then SHA256="$KUBELOGIN_SHA256_ARM64"; else SHA256="$KUBELOGIN_SHA256_AMD64"; fi \
+      && set -ex \
+      && curl -fsSL -o /tmp/kubelogin.zip "https://github.com/Azure/kubelogin/releases/download/${KUBELOGIN_VERSION}/kubelogin-${TARGETOS}-${TARGETARCH}.zip" \
+      && echo "${SHA256}  /tmp/kubelogin.zip" | sha256sum -c - \
+      && unzip -q /tmp/kubelogin.zip -d /tmp/kubelogin \
+      && install -m 0755 "/tmp/kubelogin/bin/${TARGETOS}_${TARGETARCH}/kubelogin" /usr/local/bin/kubelogin \
+      && rm -rf /tmp/kubelogin.zip /tmp/kubelogin
+RUN kubelogin --version
+
+# AWS CLI
 RUN --mount=type=bind,source=./assets/aws-cli.pub,target=/tmp/aws-cli.pub \
     gpg --import /tmp/aws-cli.pub
 
